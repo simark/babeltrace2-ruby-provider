@@ -23,33 +23,35 @@ AC_LANG([C])
 AC_PROG_CC
 AC_PROG_CC_STDC
 
-# Check Ruby
-PKG_CHECK_MODULES([RUBY], [ruby >= 2.3], [HAVE_RB=yes], [HAVE_RB=no])
-if test "x$HAVE_RB" != xyes;
-then
-  AC_PATH_PROG([RUBY], [ruby])
-  if test "x$RUBY" != x;
-  then
-    RUBYHDRDIR=`$RUBY -e 'puts RbConfig::CONFIG[["rubyhdrdir"]]'`
-    RUBYARCHHDRDIR=`$RUBY -e 'puts RbConfig::CONFIG[["rubyarchhdrdir"]]'`
-    LIBRUBYARG=`$RUBY -e 'puts RbConfig::CONFIG[["LIBRUBYARG"]]'`
-    RUBYLIBDIR=`$RUBY -e 'puts RbConfig::CONFIG[[ RbConfig::CONFIG["libdirname"] ]]'`
-    RUBY_CFLAGS="-I$RUBYARCHHDRDIR -I$RUBYHDRDIR"
-    RUBY_LIBS="-L$RUBYLIBDIR $LIBRUBYARG -lm"
-    AC_SUBST([RUBY_CFLAGS])
-    AC_SUBST([RUBY_LIBS])
-    HAVE_RB=yes
-  else
-    HAVE_RB=no
-  fi
-fi
-
-AS_IF([test "x$HAVE_RB" != "xyes"], [
+# Check for the ruby executable
+AC_PATH_PROG([RUBY], [ruby])
+AS_IF([test "x$RUBY" = x], [
   AC_MSG_FAILURE([dnl
-Ruby >= 2.3 is required.
+Ruby executable is required.
   ])
 ])
 
+# Check for the ruby library.
+#
+# Try pkg-config first to set RUBY_CFLAGS and RUBY_LIBS. If unavailable, fall
+# back to querying RbConfig via the ruby executable.
+PKG_CHECK_MODULES([RUBY], [ruby >= 2.3], [HAVE_RB=yes], [HAVE_RB=no])
+AS_IF([test "x$HAVE_RB" != "xyes"], [
+  RUBYHDRDIR=`$RUBY -e 'puts RbConfig::CONFIG[["rubyhdrdir"]]'`
+  RUBYARCHHDRDIR=`$RUBY -e 'puts RbConfig::CONFIG[["rubyarchhdrdir"]]'`
+  LIBRUBYARG=`$RUBY -e 'puts RbConfig::CONFIG[["LIBRUBYARG"]]'`
+  RUBYLIBDIR=`$RUBY -e 'puts RbConfig::CONFIG[[ RbConfig::CONFIG["libdirname"] ]]'`
+  RUBY_CFLAGS="-I$RUBYARCHHDRDIR -I$RUBYHDRDIR"
+  RUBY_LIBS="-L$RUBYLIBDIR $LIBRUBYARG -lm"
+  AC_SUBST([RUBY_CFLAGS])
+  AC_SUBST([RUBY_LIBS])
+])
+
+# Get the ruby version directory (e.g. "3.4.0"), used in the gems path.
+RUBY_VERSION_DIR=`$RUBY -rrbconfig -e 'print RbConfig::CONFIG[["ruby_version"]]'`
+AC_SUBST([RUBY_VERSION_DIR])
+
+# Check for the babeltrace2 library
 PKG_CHECK_MODULES([BABELTRACE2], [babeltrace2 >= 2.0])
 
 # Check for glib >= 2.28 with gmodule support
@@ -58,9 +60,6 @@ AM_PATH_GLIB_2_0([2.28.0], [],
   [gmodule-no-export]
 )
 
-
-
 AC_CONFIG_FILES([Makefile
                  src/Makefile])
 AC_OUTPUT
-

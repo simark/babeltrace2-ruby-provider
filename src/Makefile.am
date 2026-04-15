@@ -1,6 +1,8 @@
 bt_plugin_providerdir = $(libdir)/babeltrace2/plugin-providers
 bt_plugin_provider_LTLIBRARIES = babeltrace2-ruby-plugin-provider.la
 
+AM_CPPFLAGS = -DBT2_RUBY_GEM_HOME=\"$(libdir)/ruby/gems/$(RUBY_VERSION_DIR)\"
+
 babeltrace2_ruby_plugin_provider_la_SOURCES = \
 	ruby-plugin-provider.c
 

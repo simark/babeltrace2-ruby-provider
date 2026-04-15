@@ -158,6 +158,75 @@ end:
 	}
 }
 
+static
+VALUE add_babeltrace2_ruby_gem_home_arr(VALUE gem_home_arg)
+{
+	VALUE gem_home = gem_home_arg;
+	VALUE gem_module = Qnil;
+	VALUE gem_path = Qnil;
+	VALUE new_gem_path = Qnil;
+
+	/* Look up the top-level Gem module. */
+	gem_module = rb_const_get(rb_cObject, rb_intern("Gem"));
+
+	/*
+	 * Call `Gem.path()` to get the current gem search paths (Array of
+	 * directory strings).
+	 */
+	gem_path = rb_funcall(gem_module, rb_intern("path"), 0);
+	if (!RB_TYPE_P(gem_path, T_ARRAY)) {
+		rb_raise(rb_eTypeError, "Gem.path is not an Array");
+	}
+
+	/*
+	 * Call `gem_path.include?(gem_home)` to check if the path is already
+	 * present.
+	 */
+	if (RTEST(rb_funcall(gem_path, rb_intern("include?"), 1, gem_home))) {
+		return Qnil;
+	}
+
+	/*
+	 * Call `Gem.use_paths(gem_home, new_gem_path)` to prepend our gem
+	 * directory and tell RubyGems to use the new paths.
+	 */
+	new_gem_path = rb_ary_dup(gem_path);
+	rb_ary_unshift(new_gem_path, gem_home);
+	rb_funcall(gem_module, rb_intern("use_paths"), 2, gem_home, new_gem_path);
+	return Qnil;
+}
+
+/*
+ * Add BT2_RUBY_GEM_HOME to the Ruby gem search paths so that
+ * `require 'babeltrace2'` can find the `babeltrace2` gem.
+ */
+static
+int add_babeltrace2_ruby_gem_home(void)
+{
+	int ret;
+	int state = 0;
+
+	VALUE gem_home = rb_str_new_cstr(BT2_RUBY_GEM_HOME);
+
+	rb_protect(add_babeltrace2_ruby_gem_home_arr, gem_home, &state);
+	if (state) {
+		append_ruby_traceback_error_cause();
+		BT_LIB_LOGW_APPEND_CAUSE(
+			"Could not add Babeltrace 2 Ruby gem path: path=\"%s\".",
+			BT2_RUBY_GEM_HOME);
+		ret = BT_PLUGIN_PROVIDER_CREATE_ALL_FROM_FILE_FUNC_STATUS_ERROR;
+		goto end;
+	}
+
+	BT_LOGI("Added Babeltrace 2 Ruby gem path: path=\"%s\".",
+		BT2_RUBY_GEM_HOME);
+	ret = BT_PLUGIN_PROVIDER_CREATE_ALL_FROM_FILE_FUNC_STATUS_OK;
+
+end:
+	RB_GC_GUARD(gem_home);
+	return ret;
+}
+
 static enum bt_plugin_provider_initialize_func_status
 plugin_ruby_initialize(
 		bt_self_plugin_provider *self_plugin_provider)
@@ -267,6 +336,12 @@ int init_ruby(struct plugin_provider_ruby_data *data)
 		BT_LIB_LOGW_APPEND_CAUSE("Could not load 'rubygems'.");
 		data->ruby_state = RUBY_STATE_CANNOT_INITIALIZE;
 		ret = BT_PLUGIN_PROVIDER_CREATE_ALL_FROM_FILE_FUNC_STATUS_ERROR;
+		goto end;
+	}
+
+	ret = add_babeltrace2_ruby_gem_home();
+	if (ret) {
+		data->ruby_state = RUBY_STATE_CANNOT_INITIALIZE;
 		goto end;
 	}
 
