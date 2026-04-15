@@ -1,4 +1,5 @@
-lib_LTLIBRARIES = babeltrace2_ruby_plugin_provider.la
+bt_plugin_providerdir = $(libdir)/babeltrace2/plugin-providers
+bt_plugin_provider_LTLIBRARIES = babeltrace2-ruby-plugin-provider.la
 
 babeltrace2_ruby_plugin_provider_la_SOURCES = \
 	ruby-plugin-provider.c
